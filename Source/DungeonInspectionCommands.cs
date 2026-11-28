@@ -73,7 +73,7 @@ namespace valheimCLI
             private static void Postfix(DungeonDB.RoomData roomData, bool __result)
             {
                 if (attempts == null) return;
-                string name = roomData.m_prefab.Name;
+                string name = roomData.m_prefab.name;
                 attempts.TryGetValue(name, out (int succeeded, int failed) count);
                 attempts[name] = __result ? (count.succeeded + 1, count.failed) : (count.succeeded, count.failed + 1);
             }

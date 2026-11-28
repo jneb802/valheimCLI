@@ -31,8 +31,8 @@ internal static class ServerWorldCommands
         {
             string filter = args.Length > 1 ? args[1] : "";
             foreach (ZoneSystem.LocationInstance location in ZoneSystem.instance.GetLocationList().Where(l =>
-                l.m_location.m_prefab.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 || l.m_location.m_group.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).Take(100))
-                output("location=" + location.m_location.m_prefab.Name + " position=" + location.m_position.ToString("F3") + " placed=" + location.m_placed);
+                l.m_location.m_prefab.name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 || l.m_location.m_group.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).Take(100))
+                output("location=" + location.m_location.m_prefab.name + " position=" + location.m_position.ToString("F3") + " placed=" + location.m_placed);
             return true;
         }
         if (args.Length != 4 || !float.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float x) ||
@@ -77,7 +77,7 @@ internal static class ServerWorldCommands
         if (Mathf.Abs(dy) < 0.001f) { output("OK: Location is already at the requested height; nothing changed"); return; }
         ZoneSystem.ZoneLocation definition = record.m_location;
         ZDO[] proxies = ZDOMan.instance.m_objectsByID.Values.Where(d => d.GetPrefab() == "LocationProxy".GetStableHashCode() &&
-            d.GetInt(ZDOVars.s_location) == definition.m_prefab.Name.GetStableHashCode() && Vector3.Distance(d.GetPosition(), record.m_position) < 0.5f).ToArray();
+            d.GetInt(ZDOVars.s_location) == definition.m_prefab.name.GetStableHashCode() && Vector3.Distance(d.GetPosition(), record.m_position) < 0.5f).ToArray();
         if (proxies.Length != 1) { output("ERROR: Expected exactly one saved location proxy; nothing changed"); return; }
         definition.m_prefab.Load();
         try
@@ -117,7 +117,7 @@ internal static class ServerWorldCommands
             Type? manager = Find("More_World_Locations_AIO.PortManager");
             object? current = manager?.GetField("instance", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
             if (current != null) manager!.GetMethod("UpdatePortLocations")?.Invoke(current, null);
-            output("OK: Shifted template-matched location=" + definition.m_prefab.Name + " pieces=" + objects.Count + " position=" + record.m_position.ToString("F3") + "; reload the zone before visual checks");
+            output("OK: Shifted template-matched location=" + definition.m_prefab.name + " pieces=" + objects.Count + " position=" + record.m_position.ToString("F3") + "; reload the zone before visual checks");
         }
         finally { definition.m_prefab.Release(); }
     }
