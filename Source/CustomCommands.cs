@@ -733,6 +733,26 @@ namespace valheimCLI
                 SetPlayerSafety(enabled, args.Context.AddString);
             }, isCheat: true);
 
+            new Terminal.ConsoleCommand("cli_set_fly", "Set local player debug fly mode: cli_set_fly <true|false>", (Terminal.ConsoleEvent)delegate(Terminal.ConsoleEventArgs args)
+            {
+                if (args.Length != 2 || !bool.TryParse(args[1], out bool enabled))
+                {
+                    args.Context.AddString("Usage: cli_set_fly <true|false>");
+                    return;
+                }
+
+                Player player = Player.m_localPlayer;
+                if (player == null)
+                {
+                    args.Context.AddString("ERROR: No local player found");
+                    return;
+                }
+
+                if (player.IsDebugFlying() != enabled)
+                    player.ToggleDebugFly();
+                args.Context.AddString($"OK: fly={player.IsDebugFlying().ToString().ToLowerInvariant()}");
+            }, isCheat: true);
+
             new Terminal.ConsoleCommand("cli_give_item", "Add an item directly to the local player inventory: cli_give_item <prefab> [count] [quality]", (Terminal.ConsoleEvent)delegate(Terminal.ConsoleEventArgs args)
             {
                 if (args.Length < 2)
@@ -4260,7 +4280,7 @@ namespace valheimCLI
             }
             float regenMultiplier = 1f;
             player.GetSEMan().ModifyHealthRegen(ref regenMultiplier);
-            addOutput(FormattableString.Invariant($"OK: health={player.GetHealth():F2} maxHealth={player.GetMaxHealth():F2} stamina={player.GetStamina():F2} maxStamina={player.GetMaxStamina():F2} eitr={player.GetEitr():F2} maxEitr={player.GetMaxEitr():F2} foods={player.m_foods.Count} foodRegenTimer={player.m_foodRegenTimer:F2} regenMultiplier={regenMultiplier:F2} dead={player.IsDead()} god={player.InGodMode()} ghost={player.InGhostMode()}"));
+            addOutput(FormattableString.Invariant($"OK: health={player.GetHealth():F2} maxHealth={player.GetMaxHealth():F2} stamina={player.GetStamina():F2} maxStamina={player.GetMaxStamina():F2} eitr={player.GetEitr():F2} maxEitr={player.GetMaxEitr():F2} foods={player.m_foods.Count} foodRegenTimer={player.m_foodRegenTimer:F2} regenMultiplier={regenMultiplier:F2} dead={player.IsDead()} god={player.InGodMode()} ghost={player.InGhostMode()} fly={player.IsDebugFlying().ToString().ToLowerInvariant()}"));
             foreach (Player.Food food in player.m_foods)
                 addOutput(FormattableString.Invariant($"FOOD prefab={GetItemPrefabName(food.m_item)} remaining={food.m_time:F3} health={food.m_health:F3} stamina={food.m_stamina:F3} eitr={food.m_eitr:F3}"));
         }
