@@ -548,6 +548,13 @@ namespace valheimCLI
                 return true;
             }
 
+            // In the main menu Valheim rejects cheat commands before their handlers can report a missing player.
+            if (parts[0].Equals("cli_set_fly", StringComparison.OrdinalIgnoreCase) && Player.m_localPlayer == null)
+            {
+                _commandServer?.SendOutput("ERROR: No local player found");
+                return true;
+            }
+
             if (parts[0].Equals("cli_set_player_safety", StringComparison.OrdinalIgnoreCase))
             {
                 if (parts.Length < 2 || !bool.TryParse(parts[1], out bool enabled))
