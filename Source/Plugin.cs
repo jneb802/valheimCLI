@@ -65,6 +65,7 @@ namespace valheimCLI
             ConfigCommands.Register();
             ContainerInspectionCommands.Register();
             ZdoChurnCommands.Register();
+            PoseSpawnCommands.Register();
             new MwlLocationReload(this).Register();
 
             // Initialize state tracker
