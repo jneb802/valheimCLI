@@ -18,7 +18,7 @@ namespace valheimCLI
 
         internal static void Register()
         {
-            new Terminal.ConsoleCommand("cli_state", "Read-only take state: cli_state [radius=40] [x z] - time, environment, HUD, player modes and gear, and every creature, item drop, ragdoll and take-tagged object in the radius", args =>
+            new Terminal.ConsoleCommand("cli_state", "Read-only take state: cli_state [radius=40] [x z] - time, environment, HUD, player modes and gear, and every creature, item drop, ragdoll and take-tagged object within the radius in 3D", args =>
             {
                 try
                 {
@@ -35,7 +35,8 @@ namespace valheimCLI
             float radius = args.Length > 1 ? Number(args[1]) : 40f;
             if (radius <= 0f || radius > 500f) throw new ArgumentException("radius is from 0 to 500 m");
             Vector3 centre = args.Length > 3 ? new Vector3(Number(args[2]), player.transform.position.y, Number(args[3])) : player.transform.position;
-            bool Near(Vector3 at) => new Vector2(at.x - centre.x, at.z - centre.z).magnitude <= radius;
+            // A 3D sphere, as ct_stage clear uses: a dungeon floor is about 5000 m above the terrain it sits over.
+            bool Near(Vector3 at) => Vector3.Distance(at, centre) <= radius;
 
             List<string> actors = new(), drops = new(), ragdolls = new(), tagged = new();
             foreach (ZNetView view in ZNetScene.instance.m_instances.Values)
