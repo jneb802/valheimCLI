@@ -57,8 +57,9 @@ namespace valheimCLI
             // The environments the game can choose for this biome (EnvMan's biome setup), so a tool can refuse one that does not belong.
             string biomeEnvironments = string.Join(",", env.m_biomes.Where(setup => setup.m_biome == biome).SelectMany(setup => setup.m_environments).Select(e => e.m_environment).Distinct().OrderBy(n => n));
             string gear = string.Join(",", player.GetInventory().GetEquippedItems().Select(i => i.m_dropPrefab != null ? i.m_dropPrefab.name : i.m_shared.m_name).OrderBy(n => n));
+            string world = WorldGenerator.instance?.m_world?.m_name ?? "";
             yield return "OK: state"
-                         + $" centre={Point(centre)} radius={radius.ToString("F0", Ci)} biome={biome}"
+                         + $" world={Text(world)} centre={Point(centre)} radius={radius.ToString("F0", Ci)} biome={biome}"
                          + $" time_of_day={env.GetDayFraction().ToString("F3", Ci)} debug_time={Flag(env.m_debugTimeOfDay)}"
                          + $" environment={Text(env.GetCurrentEnvironment()?.m_name)} debug_env={Text(env.m_debugEnv)} biome_environments={Text(biomeEnvironments)}"
                          + $" hud={(Hud.instance != null && Hud.instance.m_userHidden ? "hidden" : "shown")} freefly={Flag(GameCamera.InFreeFly())}"
