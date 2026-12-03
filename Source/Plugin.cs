@@ -59,6 +59,7 @@ namespace valheimCLI
             CreatureVisualCommands.Register();
             NavigationCommands.Register();
             EnvironmentCommands.Register();
+            TakeStateCommands.Register();
             BossBalanceCommands.Register(gameObject);
             DamageLogCommands.Register();
             StatusEffectCommands.Register();
@@ -429,24 +430,6 @@ namespace valheimCLI
                 }
 
                 CustomCommands.SpawnFrozenNear(parts[1], count, level, distance, spacing, line => _commandServer?.SendOutput(line));
-                return true;
-            }
-
-            if (parts[0].Equals("cli_destroy_nearby_characters", StringComparison.OrdinalIgnoreCase))
-            {
-                if (parts.Length < 2)
-                {
-                    _commandServer?.SendOutput("Usage: cli_destroy_nearby_characters <name|*> [radius]");
-                    return true;
-                }
-
-                float radius = 40f;
-                if (parts.Length >= 3)
-                {
-                    float.TryParse(parts[2], out radius);
-                }
-
-                CustomCommands.DestroyNearbyCharacters(parts[1], radius, line => _commandServer?.SendOutput(line));
                 return true;
             }
 
