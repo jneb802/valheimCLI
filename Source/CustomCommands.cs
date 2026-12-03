@@ -5648,7 +5648,8 @@ namespace valheimCLI
                 return;
             }
 
-            EnvSetup environment = EnvMan.instance.GetEnv(environmentName);
+            // cli_state writes "Heath clear" as Heath_clear, so the name has no space in a command.
+            EnvSetup environment = EnvMan.instance.GetEnv(environmentName) ?? EnvMan.instance.GetEnv(environmentName.Replace('_', ' '));
             if (environment == null)
             {
                 addOutput($"ERROR: Environment not found: {environmentName}");
