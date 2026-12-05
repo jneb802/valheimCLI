@@ -245,7 +245,7 @@ namespace valheimCLI
 
                 if (closestInteractable != null)
                 {
-                    bool result = closestInteractable.Interact(player, false, false);
+                    bool result = InteractAsPlayer(player, closestInteractable);
                     args.Context.AddString($"OK: Interacted with {closestName} (distance: {closestDistance:F1}m, result: {result})");
                 }
                 else
@@ -3218,6 +3218,17 @@ namespace valheimCLI
             addOutput($"OK: Spawned {count}x {resolvedName} {positionLabel} {basePosition.x:F1},{basePosition.y:F1},{basePosition.z:F1}; zdo={zdoText}");
         }
 
+        /// <summary>
+        /// Interacts the way the E key does (Player.Interact): the target's own Interact, then on success the player
+        /// turns to the target and plays the interact animation. Returns the target's result.
+        /// </summary>
+        public static bool InteractAsPlayer(Player player, Interactable target)
+        {
+            if (!target.Interact(player, false, false)) return false;
+            player.DoInteractAnimation(((MonoBehaviour)target).gameObject);
+            return true;
+        }
+
         public static void PickNearest(string requestedName, float radius, Action<string> addOutput)
         {
             Player player = Player.m_localPlayer;
@@ -3266,14 +3277,14 @@ namespace valheimCLI
 
             if (bestPickable != null)
             {
-                bool result = bestPickable.Interact(player, false, false);
+                bool result = InteractAsPlayer(player, bestPickable);
                 addOutput($"OK: Picked {bestName} at distance {bestDistance:F1}m (result={result})");
                 return;
             }
 
             if (bestPickableItem != null)
             {
-                bool result = bestPickableItem.Interact(player, false, false);
+                bool result = InteractAsPlayer(player, bestPickableItem);
                 addOutput($"OK: Picked {bestName} at distance {bestDistance:F1}m (result={result})");
                 return;
             }
