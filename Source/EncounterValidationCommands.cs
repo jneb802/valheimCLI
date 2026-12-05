@@ -202,7 +202,7 @@ internal static class EncounterValidationCommands
         {
             MonoBehaviour? target = Find(args, 1, 2);
             if (target is not Interactable interactable) { args.Context.AddString("ERROR: Target is not interactable"); return; }
-            bool result = interactable.Interact(Player.m_localPlayer, false, false);
+            bool result = CustomCommands.InteractAsPlayer(Player.m_localPlayer, interactable);
             args.Context.AddString($"Interact {target.name}: {result}");
         });
         new Terminal.ConsoleCommand("cli_use_item_on", "Use one inventory item on a component: <item-prefab> <type-name> [radius]", args =>
