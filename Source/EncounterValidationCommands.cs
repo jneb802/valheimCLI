@@ -198,12 +198,15 @@ internal static class EncounterValidationCommands
             InventoryGui.instance.OnTakeAll();
             args.Context.AddString("Take All requested");
         });
-        new Terminal.ConsoleCommand("cli_interact_component", "Interact with nearby component: <type-name> [radius]", args =>
+        new Terminal.ConsoleCommand("cli_interact_component", "Interact with nearby component as the player does on E (turns to it and plays the interact animation): <type-name> [radius]", args =>
         {
             MonoBehaviour? target = Find(args, 1, 2);
-            if (target is not Interactable interactable) { args.Context.AddString("ERROR: Target is not interactable"); return; }
-            bool result = CustomCommands.InteractAsPlayer(Player.m_localPlayer, interactable);
-            args.Context.AddString($"Interact {target.name}: {result}");
+            if (target is not Interactable) { args.Context.AddString("ERROR: Target is not interactable"); return; }
+            // Player.Interact is the key-press path: it skips during an attack or dodge, calls Interactable.Interact,
+            // and on success plays DoInteractAnimation.
+            AccessTools.Method(typeof(Player), "Interact", new[] { typeof(GameObject), typeof(bool), typeof(bool) })
+                .Invoke(Player.m_localPlayer, new object[] { target.gameObject, false, false });
+            args.Context.AddString($"Interact {target.name}: sent through Player.Interact");
         });
         new Terminal.ConsoleCommand("cli_use_item_on", "Use one inventory item on a component: <item-prefab> <type-name> [radius]", args =>
         {
