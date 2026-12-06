@@ -69,7 +69,7 @@ namespace valheimCLI
                     if (item == null) { args.Context.AddString("ERROR: Inventory item not found"); return; }
                     args.Context.AddString("UseItem result=" + action.UseItem(player, item));
                 }
-                else args.Context.AddString("Interact result=" + action.Interact(player, false, false));
+                else args.Context.AddString("Interact result=" + CustomCommands.InteractAsPlayer(player, action));
                 return;
             }
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
