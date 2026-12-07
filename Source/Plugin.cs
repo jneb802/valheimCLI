@@ -58,6 +58,7 @@ namespace valheimCLI
             EncounterValidationCommands.Register();
             CreatureVisualCommands.Register();
             NavigationCommands.Register();
+            CallCountCommands.Register();
             EnvironmentCommands.Register();
             TakeStateCommands.Register();
             BossBalanceCommands.Register(gameObject);
@@ -86,6 +87,7 @@ namespace valheimCLI
         private void Update()
         {
             NavigationCommands.Update();
+            CallCountCommands.Update();
             _stateTracker?.Update();
             ProcessPendingCommands();
             TryQueuePendingServerConnect();
@@ -967,6 +969,7 @@ namespace valheimCLI
         private void OnDestroy()
         {
             NavigationCommands.Shutdown();
+            CallCountCommands.Shutdown();
             _commandServer?.Dispose();
             Config.Save();
         }
