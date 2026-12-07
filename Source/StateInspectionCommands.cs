@@ -1,13 +1,36 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Collections.Generic;
 using System.Reflection;
+using HarmonyLib;
 using UnityEngine;
 
 namespace valheimCLI;
 
 internal static class StateInspectionCommands
 {
+    // The server destroys a ZDO whose prefab is missing when its zone loads (ZNetScene.CreateObjects).
+    // Keep its prefab and position so cli_missing_prefabs still counts it after the area was visited.
+    private static readonly Dictionary<ZDOID, (int Prefab, Vector3 Position)> DestroyedMissing = new();
+
+    [HarmonyPatch(typeof(ZNetScene), "CreateObject")]
+    private static class RecordMissingPrefab
+    {
+        private static void Postfix(ZDO zdo, GameObject __result)
+        {
+            int prefab = zdo.GetPrefab();
+            if (__result == null && prefab != 0 && ZNet.instance != null && ZNet.instance.IsServer() && !ZNetScene.instance.HasPrefab(prefab))
+                DestroyedMissing[zdo.m_uid] = (prefab, zdo.GetPosition());
+        }
+    }
+
+    [HarmonyPatch(typeof(ZNet), "Shutdown")]
+    private static class ClearMissingPrefabs
+    {
+        private static void Postfix() => DestroyedMissing.Clear();
+    }
+
     internal static void Register()
     {
         new Terminal.ConsoleCommand("cli_world_prefabs", "Read known saved objects by exact prefab and an optional string metadata key: <prefab> [metadata-key]", args =>
@@ -20,6 +43,42 @@ internal static class StateInspectionCommands
             foreach (ZDO data in records.Take(100))
                 args.Context.AddString("id=" + data.m_uid + " position=" + data.GetPosition().ToString("F3") +
                     (args.Length > 2 ? " " + args[2] + "=" + data.GetString(args[2]) : ""));
+        }, isCheat: true);
+        new Terminal.ConsoleCommand("cli_missing_prefabs", "Count saved objects whose prefab is not registered in ZNetScene (missing mod content): [x z radius]. Includes objects the server already destroyed when their zone loaded. Without a position it checks the whole world.", args =>
+        {
+            if (ZDOMan.instance == null || ZNetScene.instance == null) { args.Context.AddString("ERROR: Join a world first"); return; }
+            bool area = args.Length >= 4;
+            float centerX = 0f, centerZ = 0f, radius = 0f;
+            if (area && (!float.TryParse(args[1], NumberStyles.Float, CultureInfo.InvariantCulture, out centerX) ||
+                         !float.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out centerZ) ||
+                         !float.TryParse(args[3], NumberStyles.Float, CultureInfo.InvariantCulture, out radius)))
+            { args.Context.AddString("ERROR: Usage: cli_missing_prefabs [x z radius]"); return; }
+            int checkedCount = 0;
+            System.Collections.Generic.Dictionary<int, int> missing = new System.Collections.Generic.Dictionary<int, int>();
+            bool Inside(Vector3 position)
+            {
+                float dx = position.x - centerX, dz = position.z - centerZ;
+                return !area || dx * dx + dz * dz <= radius * radius;
+            }
+            foreach (ZDO data in ZDOMan.instance.m_objectsByID.Values)
+            {
+                if (!Inside(data.GetPosition())) continue;
+                checkedCount++;
+                int prefab = data.GetPrefab();
+                if (!ZNetScene.instance.HasPrefab(prefab))
+                    missing[prefab] = missing.TryGetValue(prefab, out int count) ? count + 1 : 1;
+            }
+            int destroyed = 0;
+            foreach (KeyValuePair<ZDOID, (int Prefab, Vector3 Position)> entry in DestroyedMissing)
+            {
+                if (ZDOMan.instance.m_objectsByID.ContainsKey(entry.Key) || !Inside(entry.Value.Position)) continue;
+                destroyed++;
+                missing[entry.Value.Prefab] = missing.TryGetValue(entry.Value.Prefab, out int count) ? count + 1 : 1;
+            }
+            args.Context.AddString("MISSING_PREFABS scope=" + (area ? "area" : "world") + " checked=" + (checkedCount + destroyed) +
+                " missing_objects=" + missing.Values.Sum() + " missing_prefabs=" + missing.Count + " destroyed_on_zone_load=" + destroyed);
+            foreach (System.Collections.Generic.KeyValuePair<int, int> entry in missing.OrderByDescending(pair => pair.Value).Take(100))
+                args.Context.AddString("hash=" + entry.Key + " count=" + entry.Value);
         }, isCheat: true);
         new Terminal.ConsoleCommand("cli_player_custom_data", "Read saved custom player fields by key prefix: [prefix]", args =>
         {
