@@ -21,6 +21,35 @@ internal static class StateInspectionCommands
                 args.Context.AddString("id=" + data.m_uid + " position=" + data.GetPosition().ToString("F3") +
                     (args.Length > 2 ? " " + args[2] + "=" + data.GetString(args[2]) : ""));
         }, isCheat: true);
+        new Terminal.ConsoleCommand("cli_missing_prefabs", "Count saved objects whose prefab is not registered in ZNetScene (missing mod content): [x z radius]. Without a position it checks every loaded object.", args =>
+        {
+            if (ZDOMan.instance == null || ZNetScene.instance == null) { args.Context.AddString("ERROR: Join a world first"); return; }
+            bool area = args.Length >= 4;
+            float centerX = 0f, centerZ = 0f, radius = 0f;
+            if (area && (!float.TryParse(args[1], NumberStyles.Float, CultureInfo.InvariantCulture, out centerX) ||
+                         !float.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out centerZ) ||
+                         !float.TryParse(args[3], NumberStyles.Float, CultureInfo.InvariantCulture, out radius)))
+            { args.Context.AddString("ERROR: Usage: cli_missing_prefabs [x z radius]"); return; }
+            int checkedCount = 0;
+            System.Collections.Generic.Dictionary<int, int> missing = new System.Collections.Generic.Dictionary<int, int>();
+            foreach (ZDO data in ZDOMan.instance.m_objectsByID.Values)
+            {
+                if (area)
+                {
+                    Vector3 position = data.GetPosition();
+                    float dx = position.x - centerX, dz = position.z - centerZ;
+                    if (dx * dx + dz * dz > radius * radius) continue;
+                }
+                checkedCount++;
+                int prefab = data.GetPrefab();
+                if (!ZNetScene.instance.HasPrefab(prefab))
+                    missing[prefab] = missing.TryGetValue(prefab, out int count) ? count + 1 : 1;
+            }
+            args.Context.AddString("MISSING_PREFABS scope=" + (area ? "area" : "world") + " checked=" + checkedCount +
+                " missing_objects=" + missing.Values.Sum() + " missing_prefabs=" + missing.Count);
+            foreach (System.Collections.Generic.KeyValuePair<int, int> entry in missing.OrderByDescending(pair => pair.Value).Take(100))
+                args.Context.AddString("hash=" + entry.Key + " count=" + entry.Value);
+        }, isCheat: true);
         new Terminal.ConsoleCommand("cli_player_custom_data", "Read saved custom player fields by key prefix: [prefix]", args =>
         {
             if (Player.m_localPlayer == null) { args.Context.AddString("ERROR: No local player"); return; }
