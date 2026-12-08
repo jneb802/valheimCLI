@@ -600,6 +600,38 @@ namespace valheimCLI
                 ZoneReady(x, z, Mathf.Clamp(radius, 1f, 200f), args.Context.AddString);
             }, isCheat: true);
 
+            new Terminal.ConsoleCommand("cli_block_world_save", "Block every world save (autosave, save command, logout) until the game restarts, so a world copy stays unchanged: cli_block_world_save", (Terminal.ConsoleEvent)delegate(Terminal.ConsoleEventArgs args)
+            {
+                SaveSystem.SetSessionFlags(SaveSystemSessionFlags.DontSaveWorld);
+                args.Context.AddString($"OK: worldSaveBlocked={SaveSystem.HasSessionFlag(SaveSystemSessionFlags.DontSaveWorld)} (until the game restarts)");
+            });
+
+            new Terminal.ConsoleCommand("cli_attach_stop", "Stand the local player up from a chair, bed or other attach point: cli_attach_stop", (Terminal.ConsoleEvent)delegate(Terminal.ConsoleEventArgs args)
+            {
+                Player player = Player.m_localPlayer;
+                if (player == null)
+                {
+                    args.Context.AddString("ERROR: No local player");
+                    return;
+                }
+
+                bool wasAttached = player.IsAttached();
+                player.AttachStop();
+                args.Context.AddString($"OK: wasAttached={wasAttached} attached={player.IsAttached()}");
+            });
+
+            new Terminal.ConsoleCommand("cli_frame_player", "Place the free-fly camera in front of the local player where walls and props do not block the view: cli_frame_player [maxDistance=4.5]. Tries distances, side angles and heights, and takes the first spot with a clear line to the head, chest and knees", (Terminal.ConsoleEvent)delegate(Terminal.ConsoleEventArgs args)
+            {
+                float maxDistance = 4.5f;
+                if (args.Length >= 2 && (!float.TryParse(args[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out maxDistance) || maxDistance < 1f))
+                {
+                    args.Context.AddString("Usage: cli_frame_player [maxDistance=4.5]");
+                    return;
+                }
+
+                FramePlayer(maxDistance, args.Context.AddString);
+            }, isCheat: true);
+
             new Terminal.ConsoleCommand("cli_clear_view", "Capture helper: remove trees, logs, rocks and other destructible clutter around a point, leaving pieces, characters, items and locations: cli_clear_view <x> <z> [radius=40]", (Terminal.ConsoleEvent)delegate(Terminal.ConsoleEventArgs args)
             {
                 if (args.Length < 3 || !float.TryParse(args[1], out float x) || !float.TryParse(args[2], out float z))
@@ -2764,6 +2796,73 @@ namespace valheimCLI
         /// yaw/pitch the free-fly update derives the rotation from every frame (a bare
         /// LookAt would be overwritten on the next LateUpdate).
         /// </summary>
+        public static void FramePlayer(float maxDistance, Action<string> addOutput)
+        {
+            Player player = Player.m_localPlayer;
+            if (player == null)
+            {
+                addOutput("ERROR: No local player");
+                return;
+            }
+
+            int mask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "piece_nonsolid", "terrain", "vehicle");
+            Vector3 feet = player.transform.position;
+            Vector3 forward = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
+            Vector3 chest = feet + Vector3.up * 0.9f;
+            Vector3[] checks = { feet + Vector3.up * 1.35f, chest, feet + Vector3.up * 0.45f + forward * 0.3f };
+            // Front views first at every distance, then wider side angles.
+            float[][] anglePasses = { new[] { 20f, -20f, 0f, 35f, -35f }, new[] { 50f, -50f, 65f, -65f } };
+            float[] heights = { 0.9f, 0.5f, 1.4f };
+            Vector3 best = Vector3.zero;
+            int bestClear = -1;
+            float bestDistance = 0f, bestAngle = 0f;
+            foreach (float[] angles in anglePasses)
+            {
+                for (float distance = maxDistance; distance >= 1.5f && bestClear < checks.Length; distance -= 0.6f)
+                {
+                    foreach (float angle in angles)
+                    {
+                        foreach (float height in heights)
+                        {
+                            Vector3 camera = chest + Quaternion.Euler(0f, angle, 0f) * forward * distance + Vector3.up * height;
+                            if (bestClear == checks.Length || Physics.CheckSphere(camera, 0.25f, mask))
+                            {
+                                continue;
+                            }
+
+                            int clear = 0;
+                            foreach (Vector3 point in checks)
+                            {
+                                Vector3 toPoint = point - camera;
+                                // Stop the ray short of the player so the seat itself does not count as a blocker.
+                                if (!Physics.Raycast(camera, toPoint.normalized, Mathf.Max(0f, toPoint.magnitude - 0.7f), mask))
+                                {
+                                    clear++;
+                                }
+                            }
+
+                            if (clear > bestClear)
+                            {
+                                bestClear = clear;
+                                best = camera;
+                                bestDistance = distance;
+                                bestAngle = angle;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (bestClear < 0)
+            {
+                addOutput("ERROR: every camera spot is inside geometry");
+                return;
+            }
+
+            FreeFlyPose(best, chest, addOutput);
+            addOutput($"OK: framed clear={bestClear}/{checks.Length} distance={bestDistance:F1} angle={bestAngle:F0} camera={best.x:F2},{best.y:F2},{best.z:F2}");
+        }
+
         public static void FreeFlyPose(Vector3 position, Vector3 target, Action<string> addOutput)
         {
             GameCamera camera = GameCamera.instance;
