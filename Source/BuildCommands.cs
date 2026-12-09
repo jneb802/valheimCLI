@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using HarmonyLib;
 using UnityEngine;
 
 namespace valheimCLI
@@ -170,6 +171,7 @@ namespace valheimCLI
                 return;
             }
 
+            RefreshAvailablePieces(player, addOutput);
             player.SetNoPlacementCost(enabled);
             addOutput($"OK: noCost={player.NoCostCheat()}");
         }
@@ -315,6 +317,7 @@ namespace valheimCLI
                 return false;
             }
 
+            RefreshAvailablePieces(player, addOutput);
             if (noCost)
             {
                 player.SetNoPlacementCost(true);
@@ -331,6 +334,30 @@ namespace valheimCLI
 
             buildPieces = activeBuildPieces;
             return true;
+        }
+
+        // Mods built before Valheim 1.0 can carry an old PieceManager copy whose UpdateAvailable patches read
+        // PieceTable.m_availablePieces as List<List<Piece>>. Those patches throw on every call and leave the
+        // build table empty, so remove only the patches that reference missing game members and refresh again.
+        private static void RefreshAvailablePieces(Player player, Action<string> addOutput)
+        {
+            try
+            {
+                player.UpdateAvailablePiecesList();
+                return;
+            }
+            catch (MissingMemberException)
+            {
+                List<string> removed = BrokenPatchRepair.RemoveUnresolvablePatches(AccessTools.Method(typeof(PieceTable), nameof(PieceTable.UpdateAvailable)));
+                if (removed.Count == 0)
+                {
+                    throw;
+                }
+
+                addOutput($"WARN: removed broken PieceTable.UpdateAvailable patches: {string.Join("; ", removed)}");
+            }
+
+            player.UpdateAvailablePiecesList();
         }
 
         private static PieceTable? GetBuildPieces(Player player)
