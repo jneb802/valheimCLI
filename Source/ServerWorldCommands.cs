@@ -13,7 +13,7 @@ internal static class ServerWorldCommands
     internal static bool TryExecute(string command, Action<string> output)
     {
         string[] args = command.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-        if (args.Length == 0 || (args[0] != "cli_server_location_add" && args[0] != "cli_server_location_shift" && args[0] != "cli_server_location_list" && args[0] != "cli_server_save" && args[0] != "cli_server_road_generate")) return false;
+        if (args.Length == 0 || (args[0] != "cli_server_location_add" && args[0] != "cli_server_location_register" && args[0] != "cli_server_location_shift" && args[0] != "cli_server_location_list" && args[0] != "cli_server_save" && args[0] != "cli_server_road_generate")) return false;
         if (ZNet.instance == null || !ZNet.instance.IsServer() || ZoneSystem.instance == null)
         { output("ERROR: Run this command through the CLI socket on the dedicated server"); return true; }
         if (args[0] == "cli_server_location_shift") { Shift(args, output); return true; }
@@ -27,6 +27,7 @@ internal static class ServerWorldCommands
             roads.GetMethod("SaveGlobalRoadData")!.Invoke(null, null);
             output("OK: Server road generation and persistence completed"); return true;
         }
+        if (args[0] == "cli_server_location_register") { Register(args, output); return true; }
         if (args[0] == "cli_server_location_list")
         {
             string filter = args.Length > 1 ? args[1] : "";
@@ -58,6 +59,23 @@ internal static class ServerWorldCommands
         if (instance != null) manager!.GetMethod("UpdatePortLocations")?.Invoke(instance, null);
         output("OK: Added saved location=" + args[1] + " position=" + position.ToString("F3") + " worldSavingDisabled=" + zones.m_didZoneTest);
         return true;
+    }
+    // Registers an unplaced location in a zone that is not generated yet, so the game's own zone
+    // generation places it later (for example Upgrade World zones_generate). Needs no client.
+    private static void Register(string[] args, Action<string> output)
+    {
+        if (args.Length != 4 || !float.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float x) ||
+            !float.TryParse(args[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float z) || float.IsNaN(x) || float.IsNaN(z) || Mathf.Abs(x) > 9500 || Mathf.Abs(z) > 9500)
+        { output("ERROR: cli_server_location_register <registered-prefab> <x> <z>"); return; }
+        ZoneSystem zones = ZoneSystem.instance;
+        ZoneSystem.ZoneLocation definition = zones.GetLocation(args[1]);
+        if (definition == null || !definition.m_prefab.IsValid) { output("ERROR: Registered location prefab is unavailable"); return; }
+        Vector3 position = new(x, WorldGenerator.instance.GetHeight(x, z), z);
+        Vector2s zone = ZoneSystem.GetZone(position);
+        if (zones.IsZoneGenerated(zone)) { output("ERROR: The zone is already generated; choose an ungenerated zone"); return; }
+        if (zones.m_locationInstances.ContainsKey(zone)) { output("ERROR: The zone already contains a registered location; it was preserved"); return; }
+        zones.RegisterLocation(definition, position, false);
+        output("OK: Registered unplaced location=" + args[1] + " zone=" + zone.x + "," + zone.y + " position=" + position.ToString("F3"));
     }
     private static Type? Find(string name) => AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType(name, false)).FirstOrDefault(t => t != null);
 

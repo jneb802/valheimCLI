@@ -80,6 +80,50 @@ internal static class StateInspectionCommands
             foreach (System.Collections.Generic.KeyValuePair<int, int> entry in missing.OrderByDescending(pair => pair.Value).Take(100))
                 args.Context.AddString("hash=" + entry.Key + " count=" + entry.Value);
         }, isCheat: true);
+        new Terminal.ConsoleCommand("cli_prefab_state", "Read the registered network prefab and its live copies: <prefab>", args =>
+        {
+            if (args.Length != 2 || ZNetScene.instance == null) { args.Context.AddString("ERROR: Join a world and specify a prefab"); return; }
+            string name = args[1];
+            int hash = name.GetStableHashCode();
+            GameObject? prefab = ZNetScene.instance.GetPrefab(hash);
+            if (prefab == null) { args.Context.AddString("ERROR: Prefab is not registered"); return; }
+            Transform? parent = prefab.transform.parent;
+            args.Context.AddString("PREFAB name=" + prefab.name + " activeSelf=" + prefab.activeSelf + " activeInHierarchy=" + prefab.activeInHierarchy +
+                " scene=" + (prefab.scene.IsValid() ? prefab.scene.name : "none") + " parent=" + (parent == null ? "none" : parent.name) +
+                " hasZNetView=" + (prefab.GetComponent<ZNetView>() != null));
+            ZNetView[] views = Resources.FindObjectsOfTypeAll<ZNetView>()
+                .Where(view => view != null && view.gameObject.scene.IsValid() && Utils.GetPrefabName(view.gameObject) == name).ToArray();
+            int withRecord = views.Count(view => view.GetZDO() != null);
+            int inactive = views.Count(view => !view.gameObject.activeInHierarchy);
+            int sceneInstances = ZNetScene.instance.m_instances.Values.Count(view => view != null && view.GetZDO() != null && view.GetZDO().GetPrefab() == hash);
+            int records = ZDOMan.instance == null ? 0 : ZDOMan.instance.m_objectsByID.Values.Count(data => data.GetPrefab() == hash);
+            args.Context.AddString("COPIES scene_objects=" + views.Length + " with_record=" + withRecord + " without_record=" + (views.Length - withRecord) +
+                " inactive=" + inactive + " registered_instances=" + sceneInstances + " known_records=" + records);
+        }, isCheat: true);
+        new Terminal.ConsoleCommand("cli_zdo_area", "Count known saved objects per prefab within a horizontal radius of a point: <x> <z> [radius=30]", args =>
+        {
+            if (args.Length < 3 || ZDOMan.instance == null || ZNetScene.instance == null ||
+                !float.TryParse(args[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float x) ||
+                !float.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float z))
+            { args.Context.AddString("ERROR: cli_zdo_area <x> <z> [radius=30] in a loaded world"); return; }
+            float radius = args.Length > 3 && float.TryParse(args[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float r) ? r : 30f;
+            System.Collections.Generic.Dictionary<int, int> counts = new();
+            foreach (ZDO data in ZDOMan.instance.m_objectsByID.Values)
+            {
+                Vector3 position = data.GetPosition();
+                float dx = position.x - x, dz = position.z - z;
+                if (dx * dx + dz * dz > radius * radius) continue;
+                int prefab = data.GetPrefab();
+                counts[prefab] = counts.TryGetValue(prefab, out int count) ? count + 1 : 1;
+            }
+            args.Context.AddString("ZDO_AREA scope=" + (ZNet.instance.IsServer() ? "server-world" : "client-known") + " radius=" + radius.ToString(CultureInfo.InvariantCulture) +
+                " total=" + counts.Values.Sum() + " prefabs=" + counts.Count);
+            foreach (System.Collections.Generic.KeyValuePair<int, int> entry in counts.OrderByDescending(pair => pair.Value).Take(60))
+            {
+                GameObject? prefab = ZNetScene.instance.GetPrefab(entry.Key);
+                args.Context.AddString((prefab != null ? prefab.name : "hash:" + entry.Key) + "=" + entry.Value);
+            }
+        }, isCheat: true);
         new Terminal.ConsoleCommand("cli_player_custom_data", "Read saved custom player fields by key prefix: [prefix]", args =>
         {
             if (Player.m_localPlayer == null) { args.Context.AddString("ERROR: No local player"); return; }
