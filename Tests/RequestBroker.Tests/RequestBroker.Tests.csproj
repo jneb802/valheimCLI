@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- The broker is plain .NET (no Unity, no sockets): compiled here from the mod source. -->
+    <!-- Plain .NET mod sources (no Unity, no sockets, no Harmony): compiled here from the mod source. -->
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="../../Source/RequestBroker.cs" Link="Source/RequestBroker.cs" />
     <Compile Include="../../Source/OperationGate.cs" Link="Source/OperationGate.cs" />
+    <Compile Include="../../Source/UnresolvableMembers.cs" Link="Source/UnresolvableMembers.cs" />
   </ItemGroup>
 
   <ItemGroup>

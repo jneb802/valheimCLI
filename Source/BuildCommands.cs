@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using HarmonyLib;
 using UnityEngine;
 
 namespace valheimCLI
@@ -170,6 +171,7 @@ namespace valheimCLI
                 return;
             }
 
+            RefreshAvailablePieces(player, addOutput);
             player.SetNoPlacementCost(enabled);
             addOutput($"OK: noCost={player.NoCostCheat()}");
         }
@@ -315,6 +317,7 @@ namespace valheimCLI
                 return false;
             }
 
+            RefreshAvailablePieces(player, addOutput);
             if (noCost)
             {
                 player.SetNoPlacementCost(true);
@@ -331,6 +334,64 @@ namespace valheimCLI
 
             buildPieces = activeBuildPieces;
             return true;
+        }
+
+        // Dreanegade Magic_Supremacy 3.0.7, Hunter_Legacy 1.0.8 and Eternal_Legends 1.0.4 (no longer updated, kept in
+        // the S5-S7 film profiles) carry a PieceManager copy built before Valheim 1.0. Its UpdateAvailable prefix and
+        // postfix read PieceTable.m_availablePieces as List<List<Piece>>, throw on every call and leave the build table
+        // empty. When the refresh throws, remove only those PieceManager patches whose IL does not resolve, then refresh
+        // again. Newer PieceManager copies resolve and stay. Without such a patch, the first refresh succeeds and nothing changes.
+        private const string PieceManagerPatchType = "PieceManager.PiecePrefabManager";
+
+        private static void RefreshAvailablePieces(Player player, Action<string> addOutput)
+        {
+            try
+            {
+                player.UpdateAvailablePiecesList();
+                return;
+            }
+            catch (MissingMemberException)
+            {
+                List<string> removed = RemoveBrokenPieceManagerPatches();
+                if (removed.Count == 0)
+                {
+                    throw;
+                }
+
+                addOutput($"WARN: removed broken PieceManager patches on PieceTable.UpdateAvailable: {string.Join("; ", removed)}");
+            }
+
+            player.UpdateAvailablePiecesList();
+        }
+
+        private static List<string> RemoveBrokenPieceManagerPatches()
+        {
+            List<string> removed = new();
+            MethodInfo original = AccessTools.Method(typeof(PieceTable), nameof(PieceTable.UpdateAvailable));
+            Patches? info = Harmony.GetPatchInfo(original);
+            if (info == null)
+            {
+                return removed;
+            }
+
+            foreach (Patch patch in info.Prefixes.Concat(info.Postfixes))
+            {
+                if (patch.PatchMethod.DeclaringType?.FullName != PieceManagerPatchType)
+                {
+                    continue;
+                }
+
+                string? missing = UnresolvableMembers.Find(patch.PatchMethod);
+                if (missing == null)
+                {
+                    continue;
+                }
+
+                new Harmony(patch.owner).Unpatch(original, patch.PatchMethod);
+                removed.Add($"{patch.owner} ({patch.PatchMethod.DeclaringType.Assembly.GetName().Name}) {patch.PatchMethod.Name}: {missing}");
+            }
+
+            return removed;
         }
 
         private static PieceTable? GetBuildPieces(Player player)
