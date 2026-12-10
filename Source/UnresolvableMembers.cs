@@ -3,14 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
-using HarmonyLib;
 
 namespace valheimCLI
 {
-    // Finds and removes Harmony prefixes, postfixes and finalizers whose IL references a field or
-    // method that the running game does not have. Such a patch throws MissingFieldException or
-    // MissingMethodException on every call, so the patched method never runs.
-    internal static class BrokenPatchRepair
+    // Reads the IL of a method and finds the first field or method reference that the loaded
+    // assemblies do not have. A method with such a reference throws MissingFieldException or
+    // MissingMethodException each time it is called.
+    internal static class UnresolvableMembers
     {
         private static readonly Dictionary<short, OpCode> OpCodesByValue = typeof(OpCodes)
             .GetFields(BindingFlags.Public | BindingFlags.Static)
@@ -18,31 +17,8 @@ namespace valheimCLI
             .OfType<OpCode>()
             .ToDictionary(opCode => opCode.Value);
 
-        internal static List<string> RemoveUnresolvablePatches(MethodBase original)
-        {
-            List<string> removed = new();
-            Patches? info = Harmony.GetPatchInfo(original);
-            if (info == null)
-            {
-                return removed;
-            }
-
-            foreach (Patch patch in info.Prefixes.Concat(info.Postfixes).Concat(info.Finalizers))
-            {
-                string? missing = FindUnresolvableMember(patch.PatchMethod);
-                if (missing == null)
-                {
-                    continue;
-                }
-
-                new Harmony(patch.owner).Unpatch(original, patch.PatchMethod);
-                removed.Add($"{patch.owner}:{patch.PatchMethod.DeclaringType?.FullName}.{patch.PatchMethod.Name} ({missing})");
-            }
-
-            return removed;
-        }
-
-        private static string? FindUnresolvableMember(MethodInfo method)
+        // Returns the error message for the first unresolvable reference, or null when all references resolve.
+        internal static string? Find(MethodInfo method)
         {
             byte[]? il = method.GetMethodBody()?.GetILAsByteArray();
             if (il == null)
@@ -80,7 +56,9 @@ namespace valheimCLI
                             method.Module.ResolveMethod(token, typeArguments, methodArguments);
                         }
                     }
-                    catch (MissingMemberException ex)
+                    // Mono (the Valheim runtime) throws MissingFieldException or MissingMethodException.
+                    // .NET throws ArgumentOutOfRangeException for a field reference that does not resolve.
+                    catch (Exception ex) when (ex is MissingMemberException || ex is ArgumentException)
                     {
                         return ex.Message;
                     }
