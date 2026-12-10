@@ -65,6 +65,27 @@ namespace valheimCLI
                 }
                 args.Context.AddString($"OK: loadedDungeons={dungeons.Length}");
             }, isCheat: true);
+            new Terminal.ConsoleCommand("cli_scene_objects", "List scene objects with an exact name, active or not, near the player: cli_scene_objects <name> [radius=100]", args =>
+            {
+                if (Player.m_localPlayer == null) { args.Context.AddString("ERROR: No local player"); return; }
+                float radius = 100f;
+                if (args.Length < 2 || args.Length > 3 || (args.Length == 3 && (!float.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out radius) || radius <= 0)))
+                { args.Context.AddString("ERROR: cli_scene_objects <name> [radius=100]"); return; }
+                Vector3 origin = Player.m_localPlayer.transform.position;
+                Transform[] matches = Resources.FindObjectsOfTypeAll<Transform>()
+                    .Where(t => t.name == args[1] && t.gameObject.scene.IsValid() && Vector3.Distance(t.position, origin) <= radius)
+                    .OrderBy(t => Vector3.Distance(t.position, origin)).ToArray();
+                foreach (Transform t in matches)
+                {
+                    List<string> parents = new List<string>();
+                    for (Transform p = t.parent; p != null && parents.Count < 3; p = p.parent)
+                        parents.Add(p.name + (p.gameObject.activeSelf ? "" : "(off)"));
+                    string parentPosition = t.parent == null ? "" : t.parent.position.ToString("F2");
+                    args.Context.AddString(FormattableString.Invariant(
+                        $"OBJECT name={t.name} activeSelf={t.gameObject.activeSelf} activeInHierarchy={t.gameObject.activeInHierarchy} position={t.position.ToString("F2")} parents={string.Join("<", parents)} parentPosition={parentPosition}"));
+                }
+                args.Context.AddString($"OK: objects={matches.Length}");
+            }, isCheat: true);
         }
 
         [HarmonyPatch(typeof(DungeonGenerator), nameof(DungeonGenerator.PlaceRoom), typeof(RoomConnection), typeof(DungeonDB.RoomData), typeof(ZoneSystem.SpawnMode))]
