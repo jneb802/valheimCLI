@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -53,6 +54,58 @@ namespace valheimCLI
                     WriteTree(root, 0, maxDepth, output);
                 }
                 output($"OK: {roots.Length} active UI roots named '{rootName}'");
+                return true;
+            }
+            if (parts[0] == "cli_ui_type")
+            {
+                if (parts.Length != 2)
+                {
+                    output("ERROR: Usage: cli_ui_type <text>");
+                    return true;
+                }
+                TMP_InputField[] fields = Resources.FindObjectsOfTypeAll<TMP_InputField>()
+                    .Where(field => field.gameObject.activeInHierarchy && field.interactable).ToArray();
+                GameObject? selected = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
+                TMP_InputField? field = fields.FirstOrDefault(candidate => candidate.gameObject == selected)
+                    ?? (fields.Length == 1 ? fields[0] : null);
+                if (field == null)
+                {
+                    output($"ERROR: No focused text field, and {fields.Length} active text fields. Focus one first.");
+                    return true;
+                }
+                field.text = parts[1];
+                output($"OK: Typed into {field.name}: {SingleLine(field.text)}");
+                return true;
+            }
+            if (parts[0] == "cli_map_click")
+            {
+                if (Minimap.instance == null || Minimap.instance.m_mode != Minimap.MapMode.Large)
+                {
+                    output("ERROR: Open the large map first.");
+                    return true;
+                }
+                Vector3 point = new Vector3(Screen.width / 2f, Screen.height / 2f);
+                if (parts.Length == 2)
+                {
+                    string[] xz = parts[1].Split(' ');
+                    if (xz.Length != 2 || !float.TryParse(xz[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float worldX)
+                        || !float.TryParse(xz[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float worldZ))
+                    {
+                        output("ERROR: Usage: cli_map_click [worldX worldZ] (default: the screen centre)");
+                        return true;
+                    }
+                    // Inverse of Minimap.ScreenToWorldPoint: world -> map texture point -> image rect -> screen.
+                    Minimap map = Minimap.instance;
+                    map.WorldToMapPoint(new Vector3(worldX, 0f, worldZ), out float mx, out float my);
+                    Rect uv = map.m_mapImageLarge.uvRect;
+                    RectTransform image = (RectTransform)map.m_mapImageLarge.transform;
+                    Vector2 local = Rect.NormalizedToPoint(image.rect, new Vector2((mx - uv.xMin) / uv.width, (my - uv.yMin) / uv.height));
+                    point = RectTransformUtility.WorldToScreenPoint(null, image.TransformPoint(local));
+                }
+                PointerOverride.Position = point;
+                try { Minimap.instance.OnMapLeftClick(); }
+                finally { PointerOverride.Position = null; }
+                output(FormattableString.Invariant($"OK: Left click on the large map at screen ({point.x:F0},{point.y:F0})"));
                 return true;
             }
             if (parts[0] != "cli_ui_buttons" && parts[0] != "cli_ui_click")
@@ -142,6 +195,18 @@ namespace valheimCLI
         private static string SingleLine(string text)
         {
             return text.Replace("\\", "\\\\").Replace("\r", "\\r").Replace("\n", "\\n");
+        }
+    }
+
+    // While a command simulates a click, ZInput.pointerPosition reports this point instead of the mouse.
+    [HarmonyLib.HarmonyPatch(typeof(ZInput), nameof(ZInput.pointerPosition), HarmonyLib.MethodType.Getter)]
+    internal static class PointerOverride
+    {
+        internal static Vector3? Position;
+
+        private static void Postfix(ref Vector3 __result)
+        {
+            if (Position.HasValue) __result = Position.Value;
         }
     }
 }
