@@ -68,6 +68,7 @@ namespace valheimCLI
             ContainerInspectionCommands.Register();
             ZdoChurnCommands.Register();
             PoseSpawnCommands.Register();
+            IslandInspectionCommands.Register();
             new MwlLocationReload(this).Register();
 
             // Initialize state tracker
@@ -134,6 +135,7 @@ namespace valheimCLI
         private bool TryExecuteBuiltInCommand(string command)
         {
             if (ServerWorldCommands.TryExecute(command, output => _commandServer?.SendOutput(output))) return true;
+            if (IslandInspectionCommands.TryExecute(command, output => _commandServer?.SendOutput(output))) return true;
             if (UiCommands.TryExecute(command, output => _commandServer?.SendOutput(output)))
             {
                 return true;
