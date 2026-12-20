@@ -82,7 +82,7 @@ namespace valheimCLI
             output($"cli_item_icons wrote {written} icon(s) to {outDir}");
         }
 
-        private static Texture2D ReadSprite(Sprite sprite)
+        internal static Texture2D ReadSprite(Sprite sprite)
         {
             Texture2D source = sprite.texture;
             Rect rect = sprite.textureRect;
