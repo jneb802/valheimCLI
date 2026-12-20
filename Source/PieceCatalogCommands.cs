@@ -18,6 +18,9 @@ namespace valheimCLI
     {
         private const int SchemaVersion = 1;
 
+        // SE_Rested.c_ComfortRadius is a const, so it is not readable at run time.
+        private const float ComfortRadius = 10f;
+
         private static readonly MethodInfo? MaterialPropertiesMethod = typeof(WearNTear).GetMethod("GetMaterialProperties", BindingFlags.Instance | BindingFlags.NonPublic);
 
         internal static void Register()
@@ -102,6 +105,18 @@ namespace valheimCLI
             {
                 json.Key(material.ToString());
                 WriteMaterialSupport(json, material);
+            }
+
+            json.EndObject();
+
+            SE_Rested? rested = ObjectDB.instance.m_StatusEffects.OfType<SE_Rested>().FirstOrDefault();
+            json.Key("rested");
+            json.BeginObject();
+            json.Field("comfort_radius_m", ComfortRadius);
+            if (rested != null)
+            {
+                json.Field("base_ttl_s", rested.m_baseTTL);
+                json.Field("ttl_per_comfort_level_s", rested.m_TTLPerComfortLevel);
             }
 
             json.EndObject();
@@ -373,6 +388,53 @@ namespace valheimCLI
                 json.Field("max_station_distance_m", extension.m_maxStationDistance);
                 json.EndObject();
             }
+
+            json.Key("effect_areas");
+            json.BeginArray();
+            foreach (EffectArea area in prefab.GetComponentsInChildren<EffectArea>(true))
+            {
+                Matrix4x4 matrix = toPiece * area.transform.localToWorldMatrix;
+                json.BeginObject();
+                json.Field("path", PathOf(area.transform, root));
+                json.Key("types");
+                json.BeginArray();
+                foreach (EffectArea.Type flag in Enum.GetValues(typeof(EffectArea.Type)))
+                {
+                    if (flag != EffectArea.Type.None && (area.m_type & flag) == flag)
+                    {
+                        json.Value(flag.ToString());
+                    }
+                }
+
+                json.EndArray();
+                json.Field("status_effect", string.IsNullOrEmpty(area.m_statusEffect) ? null : area.m_statusEffect);
+                json.Field("player_only", area.m_playerOnly);
+                json.Field("active_in_prefab", IsIncluded(area.transform, root, new HashSet<Transform>()) && area.enabled);
+                switch (area.GetComponent<Collider>())
+                {
+                    case SphereCollider sphere:
+                        json.Field("shape", "sphere");
+                        json.Field("center", matrix.MultiplyPoint3x4(sphere.center));
+                        json.Field("radius", sphere.radius * MaxAbs(matrix.lossyScale));
+                        break;
+                    case BoxCollider box:
+                        json.Field("shape", "box");
+                        json.Field("center", matrix.MultiplyPoint3x4(box.center));
+                        json.Field("size", Vector3.Scale(box.size, Abs(matrix.lossyScale)));
+                        json.Field("rotation_euler", matrix.rotation.eulerAngles);
+                        break;
+                    case Collider other:
+                        json.Field("shape", other.GetType().Name);
+                        break;
+                    default:
+                        json.Field("shape", null);
+                        break;
+                }
+
+                json.EndObject();
+            }
+
+            json.EndArray();
 
             json.Key("placement");
             json.BeginObject();
