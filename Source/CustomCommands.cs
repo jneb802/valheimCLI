@@ -119,6 +119,7 @@ namespace valheimCLI
             RouteController.Register();
             BuildCommands.Register();
             ItemIconCommands.Register();
+            PieceCatalogCommands.Register();
             RoadInspectionCommands.Register();
             new Terminal.ConsoleCommand("cli_logout", "Save the current character and leave the world through the normal game logout flow", args =>
             {
