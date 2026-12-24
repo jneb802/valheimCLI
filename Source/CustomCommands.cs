@@ -27,7 +27,7 @@ namespace valheimCLI
         {
             StateInspectionCommands.Register();
             CreatureAttachCommands.Register();
-            new Terminal.ConsoleCommand("cli_freeze_characters", "Freeze matching nearby creatures locally: <prefab|*> [radius=30]. Run on each client. Reload to restore.", args =>
+            new Terminal.ConsoleCommand("cli_freeze_characters", "Freeze matching nearby creatures locally: <prefab|*> [radius=30]. Run on each client. cli_unfreeze_characters restores them.", args =>
             {
                 float radius = 30;
                 if (args.Length < 2 || args.Length > 3 || (args.Length == 3 &&
@@ -41,7 +41,18 @@ namespace valheimCLI
                     (args[1] == "*" || CharacterMatches(character, args[1]))).ToArray();
                 foreach (Character character in targets)
                     FreezeCharacter(character.gameObject, character.transform.position, character.transform.rotation);
-                args.Context.AddString($"OK: frozenLocalCharacters={targets.Length} radius={radius:F1}; reload to restore");
+                args.Context.AddString($"OK: frozenLocalCharacters={targets.Length} radius={radius:F1}");
+            }, isCheat: true);
+            new Terminal.ConsoleCommand("cli_unfreeze_characters", "Let every frozen creature within a radius of the player move and fall again: cli_unfreeze_characters [radius=30]", args =>
+            {
+                float radius = 30;
+                Player player = Player.m_localPlayer;
+                if (player == null || args.Length > 2 || (args.Length == 2 && !(float.TryParse(args[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out radius) && radius > 0 && radius <= 200)))
+                { args.Context.AddString("ERROR: A local player and a radius above 0 and at most 200 are required"); return; }
+                FrozenCharacterAnchor[] anchors = UnityEngine.Object.FindObjectsByType<FrozenCharacterAnchor>(FindObjectsSortMode.None)
+                    .Where(anchor => Vector3.Distance(anchor.transform.position, player.transform.position) <= radius).ToArray();
+                foreach (FrozenCharacterAnchor anchor in anchors) anchor.Release();
+                args.Context.AddString($"OK: unfrozen={anchors.Length} radius={radius:F1}");
             }, isCheat: true);
             new Terminal.ConsoleCommand("cli_player_vitals", "Read current/max health, stamina, eitr, food count and regeneration timer", args => PrintPlayerVitals(args.Context.AddString));
             new Terminal.ConsoleCommand("cli_item_state", "Read an inventory item's equipment state: cli_item_state <prefab-or-display-name>", args =>
@@ -5832,12 +5843,19 @@ namespace valheimCLI
 
                 if (_character == null || _character.IsDead())
                 {
-                    RestoreBody();
-                    Destroy(this);
+                    Release();
                     return;
                 }
 
                 ApplyFrozenState();
+            }
+
+            public void Release()
+            {
+                _initialized = false;
+                RestoreBody();
+                if (_baseAI != null) _baseAI.enabled = true;
+                Destroy(this);
             }
 
             private void ApplyFrozenState()
