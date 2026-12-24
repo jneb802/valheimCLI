@@ -68,6 +68,7 @@ namespace valheimCLI
             ContainerInspectionCommands.Register();
             ZdoChurnCommands.Register();
             PoseSpawnCommands.Register();
+            ShipCommands.Register();
             SwarmCommands.Register();
             IslandInspectionCommands.Register();
             new MwlLocationReload(this).Register();
