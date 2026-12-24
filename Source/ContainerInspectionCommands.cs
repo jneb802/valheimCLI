@@ -11,6 +11,9 @@ internal static class ContainerInspectionCommands
 {
     internal static void Register()
     {
+        new Terminal.ConsoleCommand("cli_container_tables", "List location or prefab chest tables: <name prefix|*> [container prefix|*] [rolls per table]", args =>
+            InspectTables(args.Args, args.Context.AddString), isCheat: true);
+
         new Terminal.ConsoleCommand("cli_container_fingerprint", "Compare a nearby container's saved item bytes with a fresh save of its loaded inventory: cli_container_fingerprint [radius=5]", args =>
         {
             float radius = 5f;
@@ -36,5 +39,73 @@ internal static class ContainerInspectionCommands
             foreach (ItemDrop.ItemData item in container.GetInventory().GetAllItems())
                 args.Context.AddString($"item={item.m_dropPrefab?.name ?? item.m_shared.m_name} stack={item.m_stack} grid={item.m_gridPos.x},{item.m_gridPos.y} customKeys={item.m_customData.Count}");
         }, isCheat: true);
+    }
+
+    internal static void InspectTables(string[] args, Action<string> output)
+    {
+        int rolls = 0;
+        if (args.Length < 2 || (args.Length > 3 && (!int.TryParse(args[3], out rolls) || rolls < 0 || rolls > 100000)))
+        {
+            output("ERROR: cli_container_tables <name prefix|*> [container prefix|*] [0-100000]");
+            return;
+        }
+        ZoneSystem zones = ZoneSystem.instance;
+        if (!zones || !Game.instance || !ZNetScene.instance) { output("ERROR: Load a world first"); return; }
+        bool Matches(string name, string prefix) => prefix == "*" || name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+        int remaining = 200000;
+        void Inspect(GameObject root, string label)
+        {
+            foreach (Container chest in root.GetComponentsInChildren<Container>(true))
+            {
+                if (args.Length > 2 && !Matches(chest.name, args[2])) continue;
+                DropTable table = chest.m_defaultItems;
+                string items = string.Join(",", table.m_drops.Select(d => FormattableString.Invariant($"{d.m_item?.name}:{d.m_stackMin}-{d.m_stackMax}@{d.m_weight}/{d.m_dontScale}")));
+                RandomSpawn spawn = chest.GetComponent<RandomSpawn>();
+                float chance = spawn ? spawn.m_chanceToSpawn : 100f;
+                output(FormattableString.Invariant($"{label} spawnPct={chance} chest={chest.name} range={table.m_dropMin}-{table.m_dropMax} chance={table.m_dropChance} unique={table.m_oneOfEach} items={items}"));
+                if (rolls == 0) continue;
+                if (remaining < rolls) { output("ERROR: roll limit reached"); return; }
+                remaining -= rolls;
+                Sample(table, rolls, output);
+            }
+        }
+        GameObject prefab = ZNetScene.instance.GetPrefab(args[1]);
+        if (prefab) { Inspect(prefab, "prefab=" + args[1]); return; }
+        foreach (ZoneSystem.ZoneLocation location in zones.m_locations)
+        {
+            if (!location.m_enable || !location.m_prefab.IsValid || !Matches(location.m_prefab.name, args[1])) continue;
+            location.m_prefab.Load();
+            try
+            {
+                int count = zones.m_locationInstances.Values.Count(instance => instance.m_location == location);
+                if (location.m_prefab.Asset)
+                    Inspect(location.m_prefab.Asset, $"location={location.m_prefab.name} biome={location.m_biome} count={count} target={location.m_quantity}");
+            }
+            finally { location.m_prefab.Release(); }
+        }
+    }
+
+    private static void Sample(DropTable table, int rolls, Action<string> output)
+    {
+        UnityEngine.Random.State state = UnityEngine.Random.state;
+        try
+        {
+            UnityEngine.Random.InitState(224);
+            System.Collections.Generic.Dictionary<string, int> hits = new();
+            System.Collections.Generic.HashSet<string> seen = new();
+            for (int i = 0; i < rolls; i++)
+            {
+                seen.Clear();
+                foreach (ItemDrop.ItemData item in table.GetDropListItems())
+                {
+                    string name = item.m_dropPrefab.name;
+                    if (!seen.Add(name)) continue;
+                    hits.TryGetValue(name, out int previous);
+                    hits[name] = previous + 1;
+                }
+            }
+            output($"rolls={rolls} chestsWithItem=" + string.Join(",", hits.Select(pair => $"{pair.Key}:{pair.Value}")));
+        }
+        finally { UnityEngine.Random.state = state; }
     }
 }
