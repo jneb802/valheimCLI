@@ -11,7 +11,7 @@ internal static class ContainerInspectionCommands
 {
     internal static void Register()
     {
-        new Terminal.ConsoleCommand("cli_container_tables", "List location or prefab chest tables: <name prefix|*> [container prefix|*] [rolls per table]", args =>
+        new Terminal.ConsoleCommand("cli_container_tables", "List chest tables: <location prefix or prefab> [container prefix|*] [rolls per table]", args =>
             InspectTables(args.Args, args.Context.AddString), isCheat: true);
 
         new Terminal.ConsoleCommand("cli_container_fingerprint", "Compare a nearby container's saved item bytes with a fresh save of its loaded inventory: cli_container_fingerprint [radius=5]", args =>
@@ -46,7 +46,7 @@ internal static class ContainerInspectionCommands
         int rolls = 0;
         if (args.Length < 2 || (args.Length > 3 && (!int.TryParse(args[3], out rolls) || rolls < 0 || rolls > 100000)))
         {
-            output("ERROR: cli_container_tables <name prefix|*> [container prefix|*] [0-100000]");
+            output("ERROR: cli_container_tables <location prefix or prefab> [container prefix|*] [0-100000]");
             return;
         }
         ZoneSystem zones = ZoneSystem.instance;
@@ -71,9 +71,12 @@ internal static class ContainerInspectionCommands
         }
         GameObject prefab = ZNetScene.instance.GetPrefab(args[1]);
         if (prefab) { Inspect(prefab, "prefab=" + args[1]); return; }
-        foreach (ZoneSystem.ZoneLocation location in zones.m_locations)
+        ZoneSystem.ZoneLocation[] matches = zones.m_locations.Where(location =>
+            location.m_enable && location.m_prefab.IsValid && Matches(location.m_prefab.name, args[1])).ToArray();
+        // Loading every location on the game thread can stall world generation for minutes.
+        if (matches.Length > 16) { output("ERROR: Use a narrower prefix (16 locations maximum)"); return; }
+        foreach (ZoneSystem.ZoneLocation location in matches)
         {
-            if (!location.m_enable || !location.m_prefab.IsValid || !Matches(location.m_prefab.name, args[1])) continue;
             location.m_prefab.Load();
             try
             {
