@@ -5490,7 +5490,7 @@ namespace valheimCLI
             return requestedName;
         }
 
-        private static void FreezeCharacter(GameObject gameObject, Vector3 position, Quaternion rotation)
+        internal static void FreezeCharacter(GameObject gameObject, Vector3 position, Quaternion rotation)
         {
             Character character = gameObject.GetComponent<Character>();
             if (character != null)
