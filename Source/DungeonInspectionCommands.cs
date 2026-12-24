@@ -61,8 +61,10 @@ namespace valheimCLI
                     string seed = dungeon.m_hasGeneratedSeed ? dungeon.m_generatedSeed.ToString(CultureInfo.InvariantCulture) : "unknown-loaded-from-save";
                     args.Context.AddString(FormattableString.Invariant($"DUNGEON name={dungeon.name} position={dungeon.transform.position.ToString("F3")} seed={seed} theme={dungeon.m_themes} rooms={rooms.Length} roomsPending={dungeon.m_roomsToLoad} maxRooms={dungeon.m_maxRooms}"));
                     foreach (IGrouping<string, Room> group in rooms.GroupBy(room => room.name).OrderBy(group => group.Key))
-                        args.Context.AddString($"ROOM name={group.Key} count={group.Count()} at={string.Join(" ", group.Select(room =>
-                            FormattableString.Invariant($"{room.transform.position.x:F2},{room.transform.position.y:F2},{room.transform.position.z:F2},yaw={room.transform.eulerAngles.y:F0}")))}");
+                    {
+                        string at = string.Join(" ", group.Select(room => FormattableString.Invariant($"{room.transform.position.x:F2},{room.transform.position.y:F2},{room.transform.position.z:F2},yaw={room.transform.eulerAngles.y:F0}")));
+                        args.Context.AddString($"ROOM name={group.Key} count={group.Count()} at={at}");
+                    }
                 }
                 args.Context.AddString($"OK: loadedDungeons={dungeons.Length}");
             }, isCheat: true);
