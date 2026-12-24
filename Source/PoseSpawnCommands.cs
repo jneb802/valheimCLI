@@ -10,11 +10,11 @@ namespace valheimCLI
     {
         internal static void Register()
         {
-            _ = new Terminal.ConsoleCommand("cli_place_at", "Spawn a prefab at an exact pose: cli_place_at <prefab> <x> <y|ground> <z> [rotY] [rotX] [rotZ]", (Terminal.ConsoleEvent)delegate(Terminal.ConsoleEventArgs args)
+            _ = new Terminal.ConsoleCommand("cli_place_at", "Spawn a prefab at an exact pose: cli_place_at <prefab> <x> <y|ground> <z> [rotY] [rotX] [rotZ] [frozen]", (Terminal.ConsoleEvent)delegate(Terminal.ConsoleEventArgs args)
             {
                 if (args.Length < 5)
                 {
-                    args.Context.AddString("Usage: cli_place_at <prefab> <x> <y|ground> <z> [rotY] [rotX] [rotZ]");
+                    args.Context.AddString("Usage: cli_place_at <prefab> <x> <y|ground> <z> [rotY] [rotX] [rotZ] [frozen]");
                     return;
                 }
 
@@ -42,6 +42,13 @@ namespace valheimCLI
                     return;
                 }
 
+                bool frozen = args.Args[args.Length - 1].Equals("frozen", System.StringComparison.OrdinalIgnoreCase);
+                if (frozen && prefab.GetComponent<Character>() == null)
+                {
+                    args.Context.AddString("ERROR: only a creature can be frozen: " + prefab.name);
+                    return;
+                }
+
                 float rotY = args.Length > 5 && TryParse(args[5], out float parsedY) ? parsedY : 0f;
                 float rotX = args.Length > 6 && TryParse(args[6], out float parsedX) ? parsedX : 0f;
                 float rotZ = args.Length > 7 && TryParse(args[7], out float parsedZ) ? parsedZ : 0f;
@@ -50,9 +57,15 @@ namespace valheimCLI
                 Quaternion rotation = Quaternion.Euler(rotX, rotY, rotZ);
                 GameObject instance = Object.Instantiate(prefab, position, rotation);
 
+                if (frozen)
+                {
+                    // Before its first physics step: a creature turns upright and falls at once.
+                    CustomCommands.FreezeCharacter(instance, position, rotation);
+                }
+
                 ZNetView nview = instance.GetComponent<ZNetView>();
                 string zdo = nview != null && nview.GetZDO() != null ? nview.GetZDO().m_uid.ToString() : "none";
-                args.Context.AddString($"OK: spawned prefab={prefab.name} pos={Format(position)} rot={Format(rotation.eulerAngles)} zdo={zdo}");
+                args.Context.AddString($"OK: spawned prefab={prefab.name} pos={Format(position)} rot={Format(rotation.eulerAngles)} zdo={zdo} frozen={frozen}");
             }, isCheat: true);
 
             _ = new Terminal.ConsoleCommand("cli_ground_height", "Report terrain and solid surface heights at a point: cli_ground_height <x> <z>", (Terminal.ConsoleEvent)delegate(Terminal.ConsoleEventArgs args)
