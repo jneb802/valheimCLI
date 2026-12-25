@@ -198,6 +198,19 @@ internal static class EncounterValidationCommands
             InventoryGui.instance.OnTakeAll();
             args.Context.AddString("Take All requested");
         });
+        new Terminal.ConsoleCommand("cli_container_put", "Move one inventory stack into the open container, as Ctrl+click does: <item-prefab>", args =>
+        {
+            if (args.Length != 2 || Player.m_localPlayer == null || InventoryGui.instance == null || !InventoryGui.instance.IsContainerOpen())
+            { args.Context.AddString("ERROR: Open a container and specify an item prefab"); return; }
+            Inventory inventory = Player.m_localPlayer.GetInventory();
+            ItemDrop.ItemData? item = inventory.GetAllItems().FirstOrDefault(i => i.m_dropPrefab != null && i.m_dropPrefab.name == args[1]);
+            if (item == null) { args.Context.AddString("ERROR: Item absent from inventory"); return; }
+            int before = inventory.CountItems(item.m_shared.m_name);
+            InventoryGrid grid = (InventoryGrid)AccessTools.Field(typeof(InventoryGui), "m_playerGrid").GetValue(InventoryGui.instance);
+            AccessTools.Method(typeof(InventoryGui), "OnSelectedItem")
+                .Invoke(InventoryGui.instance, new object[] { grid, item, item.m_gridPos, InventoryGrid.Modifier.Move });
+            args.Context.AddString($"Container put prefab={args[1]} moved={before - inventory.CountItems(item.m_shared.m_name)}");
+        });
         new Terminal.ConsoleCommand("cli_interact_component", "Interact with nearby component as the player does on E (turns to it and plays the interact animation): <type-name> [radius]", args =>
         {
             MonoBehaviour? target = Find(args, 1, 2);
