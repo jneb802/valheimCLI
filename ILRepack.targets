@@ -1,0 +1,13 @@
+<Project>
+  <!-- Keep the mod independent of the YamlDotNet assembly loaded by other mods. -->
+  <Target Name="MergeYamlDotNet" AfterTargets="Build">
+    <ItemGroup>
+      <YamlLibrary Include="@(ReferencePath)" Condition="'%(ReferencePath.Filename)' == 'YamlDotNet'" />
+    </ItemGroup>
+    <Error Condition="'@(YamlLibrary)' == ''" Text="Cannot find YamlDotNet to merge into the mod." />
+    <ILRepack InputAssemblies="@(IntermediateAssembly);@(YamlLibrary)"
+              OutputFile="$(TargetPath)" TargetKind="SameAsPrimaryAssembly"
+              Internalize="true" DebugInfo="true"
+              LibraryPath="@(ReferencePath->'%(RootDir)%(Directory)')" />
+  </Target>
+</Project>
