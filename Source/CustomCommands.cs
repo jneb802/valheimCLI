@@ -2709,7 +2709,10 @@ namespace valheimCLI
 
                 ZNetView nview = collider.GetComponentInParent<ZNetView>();
                 GameObject root = nview != null ? nview.gameObject : collider.gameObject;
-                float distance = Vector3.Distance(playerPos, collider.ClosestPoint(playerPos));
+                Vector3 closest = collider is MeshCollider { convex: false }
+                    ? collider.ClosestPointOnBounds(playerPos)
+                    : collider.ClosestPoint(playerPos);
+                float distance = Vector3.Distance(playerPos, closest);
                 if (!found.TryGetValue(root, out float existing) || distance < existing)
                 {
                     found[root] = distance;
