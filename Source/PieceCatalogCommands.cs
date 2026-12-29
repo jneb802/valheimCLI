@@ -232,7 +232,7 @@ namespace valheimCLI
             json.BeginArray();
             foreach (Collider collider in prefab.GetComponentsInChildren<Collider>(true))
             {
-                if (collider.isTrigger || !IsIncluded(collider.transform, root, excluded))
+                if (collider.isTrigger || !collider.enabled || !IsIncluded(collider.transform, root, excluded) || !IsShapeCollider(collider, root))
                 {
                     continue;
                 }
@@ -509,6 +509,30 @@ namespace valheimCLI
             }
 
             return excluded;
+        }
+
+        /// <summary>
+        /// False for colliders that are not part of the placed piece's shape:
+        /// an EffectArea's collider (for example the artisan table's 40 m PlayerBase capsule; areas are
+        /// exported in effect_areas), and colliders under an item's "equipoffset" (the model held in the
+        /// hand when the item is equipped; the Serving Tray's is 50 m below the piece).
+        /// </summary>
+        private static bool IsShapeCollider(Collider collider, Transform root)
+        {
+            if (collider.GetComponent<EffectArea>() != null)
+            {
+                return false;
+            }
+
+            for (Transform? current = collider.transform; current != null && current != root; current = current.parent)
+            {
+                if (current.name == "equipoffset")
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private static bool IsIncluded(Transform transform, Transform root, HashSet<Transform> excluded)
