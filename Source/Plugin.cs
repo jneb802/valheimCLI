@@ -68,6 +68,8 @@ namespace valheimCLI
             ContainerInspectionCommands.Register();
             ZdoChurnCommands.Register();
             PoseSpawnCommands.Register();
+            ShipCommands.Register();
+            SwarmCommands.Register();
             IslandInspectionCommands.Register();
             new MwlLocationReload(this).Register();
 
@@ -134,6 +136,12 @@ namespace valheimCLI
 
         private bool TryExecuteBuiltInCommand(string command)
         {
+            if (command == "cli_container_tables" || command.StartsWith("cli_container_tables ", StringComparison.Ordinal))
+            {
+                ContainerInspectionCommands.InspectTables(command.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries),
+                    output => _commandServer?.SendOutput(output));
+                return true;
+            }
             if (ServerWorldCommands.TryExecute(command, output => _commandServer?.SendOutput(output))) return true;
             if (IslandInspectionCommands.TryExecute(command, output => _commandServer?.SendOutput(output))) return true;
             if (UiCommands.TryExecute(command, output => _commandServer?.SendOutput(output)))

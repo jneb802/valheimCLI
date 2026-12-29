@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace valheimCLI
@@ -108,7 +109,8 @@ namespace valheimCLI
                 output(FormattableString.Invariant($"OK: Left click on the large map at screen ({point.x:F0},{point.y:F0})"));
                 return true;
             }
-            if (parts[0] != "cli_ui_buttons" && parts[0] != "cli_ui_click")
+            bool submit = parts[0] == "cli_ui_submit";
+            if (!submit && parts[0] != "cli_ui_buttons" && parts[0] != "cli_ui_click")
             {
                 return false;
             }
@@ -130,7 +132,7 @@ namespace valheimCLI
 
             if (parts.Length != 2 || !int.TryParse(parts[1], out int id))
             {
-                output("ERROR: Usage: cli_ui_click <instance-id from cli_ui_buttons>");
+                output($"ERROR: Usage: {parts[0]} <instance-id from cli_ui_buttons>");
                 return true;
             }
             Button? target = buttons.SingleOrDefault(button => button.GetInstanceID() == id);
@@ -140,6 +142,18 @@ namespace valheimCLI
                 return true;
             }
             string name = target.name;
+            if (submit)
+            {
+                EventSystem events = EventSystem.current;
+                if (events == null)
+                {
+                    output("ERROR: No active event system.");
+                    return true;
+                }
+                bool handled = ExecuteEvents.Execute(target.gameObject, new BaseEventData(events), ExecuteEvents.submitHandler);
+                output(handled ? $"OK: Submitted button {id} ({name})" : $"ERROR: No submit handler for {id} ({name})");
+                return true;
+            }
             target.onClick.Invoke();
             output($"OK: Invoked button {id} ({name})");
             return true;

@@ -44,6 +44,27 @@ internal static class StateInspectionCommands
                 args.Context.AddString("id=" + data.m_uid + " position=" + data.GetPosition().ToString("F3") +
                     (args.Length > 2 ? " " + args[2] + "=" + data.GetString(args[2]) : ""));
         }, isCheat: true);
+        new Terminal.ConsoleCommand("cli_live_scale", "Compare the size of loaded network objects with their saved size: cli_live_scale <prefab-text> [radius=100]. Matches prefab names that contain the text.", args =>
+        {
+            if (Player.m_localPlayer == null || ZNetScene.instance == null) { args.Context.AddString("ERROR: No local player"); return; }
+            float radius = 100f;
+            if (args.Length < 2 || args.Length > 3 || (args.Length == 3 && (!float.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out radius) || float.IsNaN(radius) || radius <= 0f)))
+            { args.Context.AddString("ERROR: Usage: cli_live_scale <prefab-text> [radius]"); return; }
+            Vector3 center = Player.m_localPlayer.transform.position;
+            ZNetView[] views = ZNetScene.instance.m_instances.Values
+                .Where(view => view != null && view.IsValid() && view.GetPrefabName().IndexOf(args[1], StringComparison.OrdinalIgnoreCase) >= 0 &&
+                    Vector3.Distance(view.transform.position, center) <= radius)
+                .OrderBy(view => view.GetPrefabName()).ThenBy(view => view.transform.position.x).ThenBy(view => view.transform.position.z).ToArray();
+            args.Context.AddString("LIVE_SCALE matched=" + views.Length + " radius=" + radius.ToString(CultureInfo.InvariantCulture));
+            foreach (ZNetView view in views)
+            {
+                ZDO data = view.GetZDO();
+                string saved = data.GetVec3(ZDOVars.s_scaleHash, out Vector3 vector) ? vector.ToString("F3")
+                    : data.GetFloat(ZDOVars.s_scaleScalarHash, out float scalar) ? scalar.ToString("F3", CultureInfo.InvariantCulture) : "none";
+                args.Context.AddString("prefab=" + view.GetPrefabName() + " id=" + data.m_uid + " position=" + view.transform.position.ToString("F3") +
+                    " live=" + view.transform.localScale.ToString("F3") + " saved=" + saved);
+            }
+        }, isCheat: true);
         new Terminal.ConsoleCommand("cli_missing_prefabs", "Count saved objects whose prefab is not registered in ZNetScene (missing mod content): [x z radius]. Includes objects the server already destroyed when their zone loaded. Without a position it checks the whole world.", args =>
         {
             if (ZDOMan.instance == null || ZNetScene.instance == null) { args.Context.AddString("ERROR: Join a world first"); return; }

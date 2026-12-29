@@ -169,6 +169,17 @@ internal static class EncounterValidationCommands
             if (item == null || api == null) { args.Context.AddString("ERROR: item or Epic Loot absent"); return; }
             args.Context.AddString("rolled=" + api.GetMethod("TryMakeMagicItem")?.Invoke(null, new object[] { item, rarity, 0f, "" }));
         });
+        new Terminal.ConsoleCommand("cli_motion_state", "Read the local player's exact position, view direction, speed, swimming and ground contact", args =>
+        {
+            Player? player = Player.m_localPlayer;
+            if (player == null) { args.Context.AddString("ERROR: No player"); return; }
+            Vector3 position = player.transform.position;
+            Vector3 view = Quaternion.LookRotation(player.GetLookDir()).eulerAngles;
+            Vector3 velocity = player.GetVelocity();
+            float slope = player.IsOnGround() ? Vector3.Angle(player.m_lastGroundNormal, Vector3.up) : 0f;
+            args.Context.AddString(FormattableString.Invariant(
+                $"OK: position={position.x:F3},{position.y:F3},{position.z:F3} yaw={view.y:F2} pitch={Mathf.DeltaAngle(0f, view.x):F2} velocity={velocity.x:F2},{velocity.y:F2},{velocity.z:F2} swimming={player.IsSwimming()} grounded={player.IsOnGround()} slope={slope:F1} slippage={player.m_slippage:F2} stamina={player.GetStamina():F1} time={Time.time:F3}"));
+        });
         new Terminal.ConsoleCommand("cli_hover_state", "Report the player's actual crosshair interaction target", args =>
         {
             GameObject? target = Player.m_localPlayer?.GetHoverObject();
